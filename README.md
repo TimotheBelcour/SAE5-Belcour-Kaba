@@ -1,5 +1,7 @@
 # SAÉ 5 - Outil de gestion commerciale des Jardins de Cocagne
 
+[![Vérifications du projet](https://github.com/TimotheBelcour/SAE5-Belcour-Kaba/actions/workflows/verification.yml/badge.svg)](https://github.com/TimotheBelcour/SAE5-Belcour-Kaba/actions/workflows/verification.yml)
+
 Projet de SAÉ 5 du BUT Informatique (3e année), IUT de Saint-Dié-des-Vosges - Université de Lorraine, année 2026-2027.
 
 **Binôme** : Timothé Belcour et Abdoulaye Kaba. Chaque rendu est réalisé à deux, avec un pilote par rendu.
