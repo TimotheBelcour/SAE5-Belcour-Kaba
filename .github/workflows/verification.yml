@@ -27,17 +27,11 @@ jobs:
           persist-credentials: false
 
       - name: Préparer les variables de test
-        # Ces valeurs sont générées pour ce lancement et restent sur le runner.
+        # Les secrets restent sur le runner et ne sont jamais affichés.
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from secrets import token_urlsafe
-
-          contenu = Path(".env.example").read_text(encoding="utf-8")
-          for variable in ("DJANGO_SECRET_KEY", "POSTGRES_PASSWORD", "DJANGO_SUPERUSER_PASSWORD"):
-              contenu = contenu.replace(f"{variable}=\n", f"{variable}={token_urlsafe(50)}\n")
-          Path(".env").write_text(contenu, encoding="utf-8")
-          PY
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "${PWD}:/projet" -w /projet python:3.13-slim-bookworm \
+            sh docker/initialiser-secrets.sh
 
       - name: Vérifier les fichiers Compose
         run: |
