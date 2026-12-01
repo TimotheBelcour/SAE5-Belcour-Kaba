@@ -12,6 +12,8 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+from .environnement import lire_secret
+
 # Dossier app/ (celui de manage.py)
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -36,10 +38,10 @@ def env_liste(nom: str, defaut: str = "") -> list[str]:
 
 # --- Sécurité ---------------------------------------------------------------
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+SECRET_KEY = lire_secret("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     raise ImproperlyConfigured(
-        "La variable DJANGO_SECRET_KEY est absente : copier .env.example en .env et la remplir."
+        "La clé Django est absente : initialiser les secrets ou définir DJANGO_SECRET_KEY."
     )
 
 # Désactivé par défaut : il faut l'activer explicitement en développement.
@@ -98,9 +100,9 @@ WSGI_APPLICATION = "config.wsgi.application"
 # --- Base de données --------------------------------------------------------
 # Le nom « db » est celui du service PostgreSQL dans Compose.
 
-POSTGRES_PASSWORD = os.environ.get("POSTGRES_PASSWORD")
+POSTGRES_PASSWORD = lire_secret("POSTGRES_PASSWORD")
 if not POSTGRES_PASSWORD:
-    raise ImproperlyConfigured("La variable POSTGRES_PASSWORD est absente : la remplir dans .env.")
+    raise ImproperlyConfigured("Le mot de passe PostgreSQL est absent : initialiser les secrets.")
 
 DATABASES = {
     "default": {

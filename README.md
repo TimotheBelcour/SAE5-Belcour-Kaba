@@ -24,7 +24,7 @@ Projet de SAÉ 5 du BUT Informatique (3e année), IUT de Saint-Dié-des-Vosges -
 ```text
 .
 ├── app/                 application Django et dépendances Python
-├── docker/              Dockerfile Django et configuration Caddy
+├── docker/              Dockerfile Django, configuration Caddy et préparation des secrets
 ├── compose.yaml         services communs : Django, PostgreSQL/PostGIS et Caddy
 ├── compose.override.yaml réglages de développement, chargés automatiquement
 ├── .env.example         variables à copier dans .env
@@ -36,7 +36,7 @@ Projet de SAÉ 5 du BUT Informatique (3e année), IUT de Saint-Dié-des-Vosges -
 
 - **Code et configuration** : publiés, pour que le dépôt soit utilisable et vérifiable par tous.
 - **Documents** : seuls les PDF rendus sont publiés. Les fichiers de travail (Word, PowerPoint, Excel, brouillons) restent en local : voir `.gitignore`.
-- **Secrets** : aucun mot de passe n'est publié (`.env` est ignoré par Git).
+- **Secrets** : les valeurs restent dans `secrets/`, ignoré par Git. `.env` contient les réglages du poste et les chemins des fichiers.
 
 ## Lancer l'application avec Docker
 
@@ -44,22 +44,21 @@ Prérequis : Docker Desktop démarré, en mode conteneurs Linux. Docker Compose 
 
 Toutes les commandes suivantes se lancent à la racine du dépôt.
 
-1. Copier `.env.example` en `.env` :
+1. Préparer `.env` et les trois fichiers secrets avec Docker :
 
-   Windows (PowerShell) : `Copy-Item .env.example .env`
-
-   Mac / Linux : `cp .env.example .env`
-
-2. Remplir les trois valeurs vides dans `.env` :
-   - `DJANGO_SECRET_KEY` : une longue chaîne aléatoire propre au poste ;
-   - `POSTGRES_PASSWORD` : un mot de passe propre à la base locale ;
-   - `DJANGO_SUPERUSER_PASSWORD` : `sae5`, pour le compte `admin` imposé par la consigne.
-
-   Pour générer une valeur aléatoire sans installer Python sur le poste :
-   ```bash
-   docker run --rm python:3.13-slim-bookworm python -c "import secrets; print(secrets.token_urlsafe(50))"
+   Windows (PowerShell) :
+   ```powershell
+   docker run --rm -v "${PWD}:/projet" -w /projet python:3.13-slim-bookworm sh docker/initialiser-secrets.sh
    ```
-   `.env` reste sur le poste et ne doit jamais être publié.
+
+   Mac / Linux (les fichiers créés appartiennent à l'utilisateur du poste) :
+   ```bash
+   docker run --rm --user "$(id -u):$(id -g)" -v "${PWD}:/projet" -w /projet python:3.13-slim-bookworm sh docker/initialiser-secrets.sh
+   ```
+
+   Le script crée `.env` depuis `.env.example` si nécessaire. Il génère les secrets manquants et conserve les fichiers déjà remplis. Si l'ancien `.env` contient encore les mots de passe, il les déplace dans les fichiers sans changer leurs valeurs, puis retire ces variables de `.env`. Cela conserve notamment l'accès à une base déjà créée.
+
+2. Pour le compte de démonstration imposé par la consigne, ouvrir `secrets/django_superuser_password.txt` et y mettre `sae5`. Le nom du compte reste `admin` dans `.env`. Le dossier `secrets/` reste sur le poste et ne doit jamais être publié.
 
 3. Vérifier la configuration puis démarrer les services :
    ```bash
@@ -73,9 +72,25 @@ Toutes les commandes suivantes se lancent à la racine du dépôt.
 
 4. Créer le compte d'administration une seule fois :
    ```bash
-   docker compose exec web python manage.py createsuperuser --noinput
+   docker compose exec web python manage.py creer_admin --noinput
    ```
    Se connecter avec `admin` et `sae5`.
+
+## Secrets Docker
+
+| Fichier sur le poste | Disponible dans le conteneur | Services autorisés |
+|---|---|---|
+| `secrets/django_secret_key.txt` | `/run/secrets/django_secret_key` | Django |
+| `secrets/postgres_password.txt` | `/run/secrets/postgres_password` | PostgreSQL et Django |
+| `secrets/django_superuser_password.txt` | `/run/secrets/django_superuser_password` | Django en développement |
+
+Compose monte ces fichiers en lecture seule. La configuration des conteneurs contient leurs chemins via les variables `*_FILE`, et non leurs valeurs. Django lit les fichiers au démarrage ; PostgreSQL utilise le mécanisme `POSTGRES_PASSWORD_FILE` de son image.
+
+La commande `creer_admin --noinput` adapte la création du compte Django au fichier secret. Elle utilise le mot de passe seulement pendant cette commande. Elle ne modifie pas un compte qui existe déjà.
+
+Les chemins relatifs indiqués dans `.env` partent de la racine du dépôt. Pour un lancement Python sans Docker, les variables classiques restent acceptées, mais une valeur et sa variante `*_FILE` ne peuvent pas être définies en même temps.
+
+Avec Docker Compose local, les fichiers restent en clair sur le poste : ce mécanisme ne les chiffre pas. Ils sont exclus de Git et de l'image Docker. Relancer l'outil d'initialisation ne change pas les secrets existants. Une modification du fichier de mot de passe PostgreSQL ne change pas celui d'une base déjà initialisée.
 
 ## Services et données
 
@@ -124,7 +139,7 @@ Si le port 8000 est déjà utilisé, modifier `HTTP_PORT` dans `.env`, puis rela
 
 Le workflow `.github/workflows/verification.yml` s'exécute sur les pull requests vers `main`, puis après chaque push sur `main`. Les résultats sont visibles dans l'onglet **Actions** du dépôt et dans les vérifications de la pull request.
 
-La CI utilise les mêmes services Docker qu'en local. Elle génère un fichier `.env` temporaire avec des valeurs aléatoires : aucun secret du poste ou de production n'est nécessaire.
+La CI utilise les mêmes services Docker et le même outil d'initialisation qu'en local. Elle génère ses propres fichiers secrets temporaires : aucun secret du poste ou de production n'est nécessaire.
 
 À chaque lancement, elle vérifie :
 
