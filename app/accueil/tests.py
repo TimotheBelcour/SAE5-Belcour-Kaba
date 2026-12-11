@@ -17,6 +17,8 @@ class PageAccueilTests(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertTemplateUsed(reponse, "accueil/index.html")
         self.assertContains(reponse, "Jardins de Cocagne")
+        self.assertContains(reponse, f'href="{reverse("admin:index")}"')
+        self.assertContains(reponse, "entrées de stock")
 
     def test_la_page_d_administration_demande_une_connexion(self):
         reponse = self.client.get("/admin/")

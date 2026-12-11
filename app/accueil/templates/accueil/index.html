@@ -1,11 +1,21 @@
 {% extends "base.html" %}
 
-{% block titre %}Accueil – Jardins de Cocagne{% endblock %}
+{% block titre %}Accueil - Jardins de Cocagne{% endblock %}
 
 {% block contenu %}
   <h1 class="mb-3">Outil de gestion des Jardins de Cocagne</h1>
-  <p class="lead">
-    Composition des paniers, reconnaissance des fruits et légumes et visite virtuelle du jardin.
-  </p>
+  <p class="lead">Une application pour accompagner la gestion des produits et des paniers du Jardin.</p>
   <p class="text-body-secondary">Application en construction.</p>
+
+  <section class="mt-4" aria-labelledby="fonctions-disponibles">
+    <h2 class="h4" id="fonctions-disponibles">Fonctions disponibles</h2>
+    <p>Dans l'administration, vous pouvez créer des unités et des produits, puis enregistrer des entrées de stock.</p>
+    <a class="btn btn-success" href="{% url 'admin:index' %}">Accéder à l'administration</a>
+    <p class="mt-2 text-body-secondary">La connexion au compte administrateur est nécessaire.</p>
+  </section>
+
+  <section class="mt-4" aria-labelledby="fonctions-prevues">
+    <h2 class="h4" id="fonctions-prevues">Fonctions prévues</h2>
+    <p>La gestion des sorties et du stock disponible, la composition des paniers, la reconnaissance des produits et la visite virtuelle sont en cours de préparation.</p>
+  </section>
 {% endblock %}

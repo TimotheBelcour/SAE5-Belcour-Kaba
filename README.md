@@ -18,10 +18,9 @@ Le parcours de test est le suivant : [récupérer le dépôt](#récupérer-le-d�
 En cas de blocage, consulter le [dépannage](#dépannage).
 
 À cette étape, on peut tester la page d'accueil, la connexion à l'administration et
-la gestion des unités et des produits. La composition des paniers, les mouvements
-de stock, la reconnaissance par IA et la visite virtuelle restent à développer.
-Le titre « Catalogue et stocks » désigne le module ; seules ses unités et ses produits
-sont disponibles pour le moment.
+la gestion des unités et des produits, ainsi que l'enregistrement des entrées de stock.
+Les sorties et le calcul du stock disponible, la composition des paniers, la
+reconnaissance par IA et la visite virtuelle restent à développer.
 
 ## Récupérer le dépôt
 
@@ -32,16 +31,16 @@ git clone https://github.com/TimotheBelcour/SAE5-Belcour-Kaba.git
 cd SAE5-Belcour-Kaba
 ```
 
-`main` contient les fonctionnalités déjà fusionnées. Pour tester le catalogue tant
-que la [PR nº 8](https://github.com/TimotheBelcour/SAE5-Belcour-Kaba/pull/8) est encore
-ouverte, récupérer sa branche avant de démarrer Docker :
+`main` contient les fonctionnalités déjà fusionnées. Pour tester cette version avec
+les entrées de stock avant la fusion de ses PR, récupérer sa branche avant de démarrer Docker :
 
 ```bash
 git fetch origin
-git switch feat/catalogue-stocks
+git switch feat/entrees-stock
 ```
 
-Après fusion de cette PR, le catalogue est accessible directement depuis `main`.
+Après fusion des PR du catalogue et des entrées de stock, ces fonctions seront accessibles
+directement depuis `main`.
 Pour une copie déjà présente, se placer sur la branche à tester puis lancer
 `git pull --ff-only`, après avoir conservé son éventuel travail local.
 
@@ -183,8 +182,24 @@ L'image est renseignée par une URL facultative. Les produits peuvent être marq
 ou inactifs ; la liste propose une recherche par nom et des filtres.
 
 Les prix et les marges négatifs sont refusés par les formulaires et par PostgreSQL.
-Une unité utilisée par un produit ne peut pas être supprimée. Les quantités de stock
-seront gérées dans une prochaine étape, après accord sur les règles du MCD.
+Une unité utilisée par un produit ne peut pas être supprimée. Les entrées de stock
+permettent de noter les récoltes et achats ; le stock disponible n'est pas encore calculé.
+
+## Entrées de stock
+
+Dans **Catalogue et stocks → Entrées de stock**, ajouter une entrée en choisissant
+un produit, une date, une quantité strictement positive et une origine (récolte ou achat).
+La quantité est exprimée dans l'unité du produit, avec jusqu'à trois décimales.
+Les entrées peuvent être recherchées par produit et filtrées par date ou origine.
+
+Pour tester : créer une entrée de `2.375` kg de carottes issue d'une récolte,
+puis vérifier qu'elle apparaît dans la liste. Une quantité nulle ou négative est
+refusée. Un produit associé à une entrée ne peut pas être supprimé.
+Dans l'administration, son unité ne peut plus être modifiée tant qu'il possède des
+entrées, afin d'éviter de changer le sens des quantités déjà saisies.
+Les entrées sont modifiables et supprimables dans cette première version ; les sorties,
+les corrections d'inventaire, les réservations et le solde de stock restent à définir
+avec le binôme avant d'être implémentés.
 
 Le [parcours de test](#scénarios-de-test-pour-lévaluation) ci-dessous donne les données
 à saisir et les résultats attendus pour chaque manipulation.
@@ -312,7 +327,7 @@ docker compose down
 | `dependances` est à l'état `Exited (0)` | C'est normal : ce service s'arrête après une installation réussie. |
 | Le compte `admin` existe déjà | Passer l'étape `creer_admin`. Si son mot de passe est inconnu, suivre la réinitialisation du compte de démonstration ci-dessous. |
 | La connexion `admin` / `sae5` échoue | Vérifier que le fichier du mot de passe contient seulement `sae5`. Pour un compte déjà créé, suivre la réinitialisation ci-dessous : modifier le fichier secret seul ne change pas le compte en base. |
-| La rubrique du catalogue n'apparaît pas | Vérifier la branche avec `git branch --show-current`. Avant fusion de la PR nº 8, utiliser `feat/catalogue-stocks`. Relancer ensuite `docker compose up --build -d`. |
+| La rubrique du catalogue n'apparaît pas | Vérifier la branche avec `git branch --show-current`. Avant fusion des PR, utiliser `feat/entrees-stock`. Relancer ensuite `docker compose up --build -d`. |
 | Erreur « relation catalogue_produit does not exist » | Appliquer les migrations avec `docker compose exec web python manage.py migrate --noinput`. |
 | Une erreur d'authentification PostgreSQL apparaît après un changement de secret | Le fichier doit contenir le mot de passe de la base existante. Le script d'initialisation conserve les valeurs présentes ; changer un fichier seul ne change pas le mot de passe en base. |
 
