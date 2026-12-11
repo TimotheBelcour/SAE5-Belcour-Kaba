@@ -235,3 +235,23 @@ class EntreeStockTests(TestCase):
         self.assertIn("unite", reponse.context["adminform"].form.errors)
         self.produit.refresh_from_db()
         self.assertNotEqual(self.produit.unite, autre_unite)
+
+    def test_le_recapitulatif_additionne_les_entrees_de_chaque_produit(self):
+        self.client.force_login(self.admin)
+        autre = Produit.objects.create(
+            nom="Poireaux", unite=self.produit.unite, prix=Decimal("3.00")
+        )
+        for quantite in ["2.375", "1.250"]:
+            EntreeStock.objects.create(
+                produit=self.produit,
+                quantite=Decimal(quantite),
+                origine=EntreeStock.Origine.RECOLTE,
+            )
+
+        reponse = self.client.get(reverse("admin:catalogue_produit_changelist"))
+
+        self.assertEqual(reponse.status_code, 200)
+        produits = {produit.pk: produit for produit in reponse.context["cl"].result_list}
+        self.assertEqual(produits[self.produit.pk].total_entrees, Decimal("3.625"))
+        self.assertEqual(produits[autre.pk].total_entrees, Decimal("0.000"))
+        self.assertContains(reponse, "Total des entrées")

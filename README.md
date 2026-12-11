@@ -31,16 +31,8 @@ git clone https://github.com/TimotheBelcour/SAE5-Belcour-Kaba.git
 cd SAE5-Belcour-Kaba
 ```
 
-`main` contient les fonctionnalités déjà fusionnées. Pour tester cette version avec
-les entrées de stock avant la fusion de ses PR, récupérer sa branche avant de démarrer Docker :
-
-```bash
-git fetch origin
-git switch feat/entrees-stock
-```
-
-Après fusion des PR du catalogue et des entrées de stock, ces fonctions seront accessibles
-directement depuis `main`.
+`main` contient les fonctionnalités déjà fusionnées, dont le catalogue et les entrées
+de stock.
 Pour une copie déjà présente, se placer sur la branche à tester puis lancer
 `git pull --ff-only`, après avoir conservé son éventuel travail local.
 
@@ -191,9 +183,14 @@ Dans **Catalogue et stocks → Entrées de stock**, ajouter une entrée en chois
 un produit, une date, une quantité strictement positive et une origine (récolte ou achat).
 La quantité est exprimée dans l'unité du produit, avec jusqu'à trois décimales.
 Les entrées peuvent être recherchées par produit et filtrées par date ou origine.
+Dans la liste des produits, la colonne « Total des entrées » additionne toutes les
+entrées enregistrées pour chaque produit, dans son unité. Un produit sans entrée
+affiche zéro. Ce total ne tient pas compte des sorties et ne représente donc pas
+le stock disponible.
 
 Pour tester : créer une entrée de `2.375` kg de carottes issue d'une récolte,
-puis vérifier qu'elle apparaît dans la liste. Une quantité nulle ou négative est
+puis une entrée de `1.250` kg issue d'un achat. La liste des produits affiche
+`3.625` comme total des entrées de carottes. Une quantité nulle ou négative est
 refusée. Un produit associé à une entrée ne peut pas être supprimé.
 Dans l'administration, son unité ne peut plus être modifiée tant qu'il possède des
 entrées, afin d'éviter de changer le sens des quantités déjà saisies.
@@ -327,7 +324,7 @@ docker compose down
 | `dependances` est à l'état `Exited (0)` | C'est normal : ce service s'arrête après une installation réussie. |
 | Le compte `admin` existe déjà | Passer l'étape `creer_admin`. Si son mot de passe est inconnu, suivre la réinitialisation du compte de démonstration ci-dessous. |
 | La connexion `admin` / `sae5` échoue | Vérifier que le fichier du mot de passe contient seulement `sae5`. Pour un compte déjà créé, suivre la réinitialisation ci-dessous : modifier le fichier secret seul ne change pas le compte en base. |
-| La rubrique du catalogue n'apparaît pas | Vérifier la branche avec `git branch --show-current`. Avant fusion des PR, utiliser `feat/entrees-stock`. Relancer ensuite `docker compose up --build -d`. |
+| La rubrique du catalogue n'apparaît pas | Vérifier que la branche `main` est à jour avec `git branch --show-current` et `git pull --ff-only`. Relancer ensuite `docker compose up --build -d`. |
 | Erreur « relation catalogue_produit does not exist » | Appliquer les migrations avec `docker compose exec web python manage.py migrate --noinput`. |
 | Une erreur d'authentification PostgreSQL apparaît après un changement de secret | Le fichier doit contenir le mot de passe de la base existante. Le script d'initialisation conserve les valeurs présentes ; changer un fichier seul ne change pas le mot de passe en base. |
 

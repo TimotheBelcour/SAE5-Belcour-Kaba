@@ -1,5 +1,9 @@
+from decimal import Decimal
+
 from django import forms
 from django.contrib import admin
+from django.db.models import DecimalField, Sum, Value
+from django.db.models.functions import Coalesce
 
 from .models import EntreeStock, Produit, Unite
 
@@ -28,11 +32,26 @@ class UniteAdmin(admin.ModelAdmin):
 @admin.register(Produit)
 class ProduitAdmin(admin.ModelAdmin):
     form = ProduitAdminForm
-    list_display = ["nom", "type", "unite", "prix", "marge", "bio", "actif"]
+    list_display = ["nom", "type", "unite", "total_recu", "prix", "marge", "bio", "actif"]
     list_filter = ["type", "unite", "bio", "actif"]
     search_fields = ["nom"]
     # Charge les unités avec les produits pour éviter une requête par ligne.
     list_select_related = ["unite"]
+
+    def get_queryset(self, request):
+        # Le total est calculé dans la même requête pour tous les produits affichés.
+        produits = super().get_queryset(request)
+        return produits.annotate(
+            total_entrees=Coalesce(
+                Sum("entrees_stock__quantite"),
+                Value(Decimal("0.000")),
+                output_field=DecimalField(max_digits=16, decimal_places=3),
+            )
+        )
+
+    @admin.display(description="Total des entrées", ordering="total_entrees")
+    def total_recu(self, produit):
+        return produit.total_entrees
 
 
 @admin.register(EntreeStock)
