@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Applications du projet
     "accueil",
+    "catalogue",
 ]
 
 MIDDLEWARE = [

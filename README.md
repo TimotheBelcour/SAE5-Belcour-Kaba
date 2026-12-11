@@ -10,6 +10,41 @@ Projet de SAÉ 5 du BUT Informatique (3e année), IUT de Saint-Dié-des-Vosges -
 
 **Suivi du projet** : [tableau Trello « SAÉ 5 - Belcour Kaba »](https://trello.com/b/7u7PKu88)
 
+## Tester l'application
+
+Le parcours de test est le suivant : [récupérer le dépôt](#récupérer-le-dépôt),
+[démarrer avec Docker](#lancer-lapplication-avec-docker), puis suivre les
+[scénarios de test](#scénarios-de-test-pour-lévaluation).
+En cas de blocage, consulter le [dépannage](#dépannage).
+
+À cette étape, on peut tester la page d'accueil, la connexion à l'administration et
+la gestion des unités et des produits. La composition des paniers, les mouvements
+de stock, la reconnaissance par IA et la visite virtuelle restent à développer.
+Le titre « Catalogue et stocks » désigne le module ; seules ses unités et ses produits
+sont disponibles pour le moment.
+
+## Récupérer le dépôt
+
+Installer Git, puis ouvrir un terminal dans le dossier où placer le projet :
+
+```bash
+git clone https://github.com/TimotheBelcour/SAE5-Belcour-Kaba.git
+cd SAE5-Belcour-Kaba
+```
+
+`main` contient les fonctionnalités déjà fusionnées. Pour tester le catalogue tant
+que la [PR nº 8](https://github.com/TimotheBelcour/SAE5-Belcour-Kaba/pull/8) est encore
+ouverte, récupérer sa branche avant de démarrer Docker :
+
+```bash
+git fetch origin
+git switch feat/catalogue-stocks
+```
+
+Après fusion de cette PR, le catalogue est accessible directement depuis `main`.
+Pour une copie déjà présente, se placer sur la branche à tester puis lancer
+`git pull --ff-only`, après avoir conservé son éventuel travail local.
+
 ## Rendus
 
 | Rendu | Document | État |
@@ -17,6 +52,7 @@ Projet de SAÉ 5 du BUT Informatique (3e année), IUT de Saint-Dié-des-Vosges -
 | 1 - Analyse comparative | [Rapport en anglais](rendus/rendu1-analyse-comparative/SAE5_Benchmark_Report_Belcour_Kaba.pdf) | Rapport rendu le 22/09/2026 ; oral le 19/10/2026 |
 | 3 - Proposition technique | [Diaporama](rendus/rendu3-proposition-technique/Belcour_Kaba_Rendu3_PropositionTechnique.pdf) | Rendu le 15/10/2026 |
 | 4 - Proposition financière | [Devis](rendus/rendu4-proposition-financiere/Belcour_Kaba_Rendu4_PropositionFinanciere.pdf) | Rendu le 30/10/2026 |
+| 6 - Base de données | [MCD](rendus/rendu6-modelisation-bdd/Belcour_Kaba_Rendu6_ModelisationBDD.pdf) | PDF publié |
 | 7 - Environnement de développement | Ce dépôt (branches, Docker, CI) et un document d'explication (à venir) | En cours, à rendre vers le 25/01/2027 |
 
 ## Organisation du dépôt
@@ -40,7 +76,20 @@ Projet de SAÉ 5 du BUT Informatique (3e année), IUT de Saint-Dié-des-Vosges -
 
 ## Lancer l'application avec Docker
 
-Prérequis : Docker Desktop démarré, en mode conteneurs Linux. Docker Compose 2.24.4 minimum est nécessaire pour remplacer les ports avec `!override`. Python n'a pas besoin d'être installé sur le poste.
+Prérequis : Docker Desktop démarré, en mode conteneurs Linux, ou Docker Engine avec
+le plugin Compose sous Linux. Docker Compose 2.24.4 minimum est nécessaire pour
+remplacer les ports avec `!override`. Il faut aussi une connexion Internet pour
+récupérer les images et les dépendances, et un navigateur pour tester l'application.
+Python et PostgreSQL sont exécutés dans Docker et n'ont pas besoin d'être installés
+sur le poste.
+
+Avant de commencer, vérifier que les deux commandes suivantes fonctionnent et que
+`docker version` affiche bien une partie **Server** :
+
+```bash
+docker version
+docker compose version
+```
 
 Toutes les commandes suivantes se lancent à la racine du dépôt.
 
@@ -58,7 +107,22 @@ Toutes les commandes suivantes se lancent à la racine du dépôt.
 
    Le script crée `.env` depuis `.env.example` si nécessaire. Il génère les secrets manquants et conserve les fichiers déjà remplis. Si l'ancien `.env` contient encore les mots de passe, il les déplace dans les fichiers sans changer leurs valeurs, puis retire ces variables de `.env`. Cela conserve notamment l'accès à une base déjà créée.
 
-2. Pour le compte de démonstration imposé par la consigne, ouvrir `secrets/django_superuser_password.txt` et y mettre `sae5`. Le nom du compte reste `admin` dans `.env`. Le dossier `secrets/` reste sur le poste et ne doit jamais être publié.
+2. Définir le mot de passe `sae5` du compte de démonstration imposé par la consigne.
+   Le nom du compte reste `admin` dans `.env`.
+
+   Windows (PowerShell) :
+   ```powershell
+   Set-Content -LiteralPath secrets/django_superuser_password.txt -Value 'sae5' -Encoding ascii
+   ```
+
+   Mac / Linux :
+   ```bash
+   printf '%s\n' 'sae5' > secrets/django_superuser_password.txt
+   ```
+
+   Ce réglage sert à la création du compte à l'étape 4. Il ne change pas le mot de
+   passe d'un compte qui existe déjà. Le dossier `secrets/` reste sur le poste et
+   ne doit jamais être publié.
 
 3. Vérifier la configuration puis démarrer les services :
    ```bash
@@ -70,11 +134,27 @@ Toutes les commandes suivantes se lancent à la racine du dépôt.
 
    Quand le serveur est prêt, ouvrir http://localhost:8000. L'administration est sur http://localhost:8000/admin/. `Ctrl+C` quitte les logs en laissant les services démarrés.
 
+   Au premier démarrage, attendre la fin de l'installation des dépendances et le
+   message de démarrage du serveur Django. `docker compose ps -a` doit montrer
+   `web` et `proxy` en cours d'exécution, `db` en bonne santé (`healthy`) et
+   `dependances` terminé avec le code `0` : cet arrêt est normal.
+
 4. Créer le compte d'administration une seule fois :
    ```bash
    docker compose exec web python manage.py creer_admin --noinput
    ```
    Se connecter avec `admin` et `sae5`.
+
+   | Accès local par défaut | Utilisation |
+   |---|---|
+   | http://localhost:8000/ | Page d'accueil publique |
+   | http://localhost:8000/admin/ | Administration, identifiant `admin`, mot de passe `sae5` |
+   | http://localhost:8000/admin/catalogue/unite/ | Liste des unités après connexion |
+   | http://localhost:8000/admin/catalogue/produit/ | Liste des produits après connexion |
+
+   Si `HTTP_PORT` a été modifié dans `.env`, remplacer `8000` dans ces adresses.
+   Sur une nouvelle installation, les listes du catalogue sont vides : utiliser
+   les données d'essai ci-dessous pour les remplir.
 
 ## Secrets Docker
 
@@ -92,6 +172,96 @@ Les chemins relatifs indiqués dans `.env` partent de la racine du dépôt. Pour
 
 Avec Docker Compose local, les fichiers restent en clair sur le poste : ce mécanisme ne les chiffre pas. Ils sont exclus de Git et de l'image Docker. Relancer l'outil d'initialisation ne change pas les secrets existants. Une modification du fichier de mot de passe PostgreSQL ne change pas celui d'une base déjà initialisée.
 
+## Catalogue des produits
+
+Dans l'administration Django, la rubrique **Catalogue et stocks** permet de gérer les
+**Unités** et les **Produits**. Créer d'abord les unités utiles au Jardin (par exemple
+`kg`, `pièce`, `botte`), puis les produits avec leur type, leur unité, leur prix et leur marge.
+
+Le prix est enregistré en euros et la marge en pourcentage, avec deux décimales.
+L'image est renseignée par une URL facultative. Les produits peuvent être marqués bio
+ou inactifs ; la liste propose une recherche par nom et des filtres.
+
+Les prix et les marges négatifs sont refusés par les formulaires et par PostgreSQL.
+Une unité utilisée par un produit ne peut pas être supprimée. Les quantités de stock
+seront gérées dans une prochaine étape, après accord sur les règles du MCD.
+
+Le [parcours de test](#scénarios-de-test-pour-lévaluation) ci-dessous donne les données
+à saisir et les résultats attendus pour chaque manipulation.
+
+## Scénarios de test pour l'évaluation
+
+### Préparer les données d'essai
+
+Se connecter à l'administration avec `admin` et `sae5`, puis ouvrir la rubrique
+**Catalogue et stocks**. Créer les unités `kg` et `pièce` si elles n'existent pas.
+Ajouter ensuite ces deux produits fictifs :
+
+| Champ | Premier produit | Deuxième produit |
+|---|---|---|
+| Nom | Carottes de test | Panier de test |
+| Type de produit | Fruit ou légume | Panier ou lot |
+| Unité | kg | pièce |
+| Prix (€) | 2.35 | 13.80 |
+| Marge (%) | 40.00 | 40.00 |
+| Bio | Coché | Décoché |
+| Actif | Coché | Coché |
+| Description et lien de l'image | Facultatifs, peuvent rester vides | Facultatifs, peuvent rester vides |
+
+Cliquer sur **Enregistrer** après chaque création. Le prix correspond à l'unité
+choisie. Selon le navigateur, les décimales peuvent s'afficher avec une virgule.
+
+### Vérifier le comportement
+
+| Test | Manipulation | Résultat attendu |
+|---|---|---|
+| Accueil public | Ouvrir `/` sans connexion | La page d'accueil s'affiche avec la mention « Application en construction ». |
+| Accès protégé | Ouvrir `/admin/catalogue/produit/` dans une fenêtre privée, sans connexion | La page de connexion est demandée. |
+| Création | Enregistrer les unités et les deux produits ci-dessus | Les produits apparaissent dans la liste avec leur unité et leur prix. |
+| Modification | Ouvrir « Carottes de test », remplacer le prix par `3.10`, enregistrer puis rouvrir la fiche | Le nouveau prix est conservé. |
+| Prix négatif | Essayer d'enregistrer un prix de `-1` | Une erreur est affichée et la valeur négative n'est pas enregistrée. Remettre un prix valide pour continuer. |
+| Marge négative | Essayer d'enregistrer une marge de `-1` | Une erreur est affichée et la valeur négative n'est pas enregistrée. |
+| Recherche et filtres | Rechercher « Carottes », puis essayer les filtres de type, d'unité et de bio | Seuls les produits correspondant aux critères restent affichés. Effacer les critères entre les essais. |
+| Produit inactif | Décocher « Actif » sur « Panier de test », enregistrer et filtrer sur les produits inactifs | Le panier reste enregistré et apparaît avec le filtre « Actif : Non ». |
+| Unité déjà utilisée | Essayer de supprimer `kg` alors que « Carottes de test » l'utilise | La suppression est bloquée et le produit est conservé. |
+| Doublon d'unité | Essayer de créer une autre unité avec le libellé exact `kg` | Le doublon est refusé. |
+
+### Vérifier la conservation des données
+
+Après avoir enregistré les produits, arrêter puis relancer le projet :
+
+```bash
+docker compose down
+docker compose up --build -d
+```
+
+Attendre le démarrage de Django et rouvrir l'administration. Le compte, les unités
+et les produits doivent être toujours présents. Il n'est pas nécessaire de recréer
+le compte administrateur : `down` conserve les volumes PostgreSQL.
+
+### Lancer les vérifications automatiques
+
+Avec les services démarrés, exécuter depuis la racine du dépôt :
+
+```bash
+docker compose exec web python manage.py check
+docker compose exec web python manage.py migrate --check
+docker compose exec web python manage.py makemigrations --check --dry-run
+docker compose exec web python manage.py test --noinput
+docker compose exec web ruff check --no-cache .
+docker compose exec web ruff format --no-cache --check .
+```
+
+Résultats attendus : aucun problème dans `check`, aucune migration à appliquer ou à
+créer, `OK` pour les tests, puis aucune erreur Ruff ni fichier à reformater.
+Les tests utilisent une base PostgreSQL de test séparée, créée puis supprimée par Django.
+
+Pour lancer uniquement les tests du catalogue :
+
+```bash
+docker compose exec web python manage.py test catalogue --noinput
+```
+
 ## Services et données
 
 | Service | Rôle |
@@ -103,7 +273,7 @@ Avec Docker Compose local, les fichiers restent en clair sur le poste : ce méca
 
 Le code est monté depuis `app/` : les changements Python sont pris en compte sans reconstruire l'image. Après une modification des dépendances, relancer `docker compose up --build -d`.
 
-PostgreSQL n'est pas exposé sur le poste. Django le joint via `db:5432` sur le réseau interne. Les données sont conservées dans le volume `postgres_data`, y compris après `docker compose down`. Un changement de `POSTGRES_PASSWORD` dans `.env` ne modifie pas le mot de passe d'une base déjà créée.
+PostgreSQL n'est pas exposé sur le poste. Django le joint via `db:5432` sur le réseau interne. Les données sont conservées dans le volume `postgres_data`, y compris après `docker compose down`. Modifier `secrets/postgres_password.txt` ne change pas le mot de passe d'une base déjà initialisée.
 
 L'image PostGIS est exécutée en `linux/amd64`. Sur les Mac Apple Silicon, Docker Desktop utilise l'émulation pour ce service, ce qui peut rendre son premier démarrage plus lent. Django et Caddy utilisent l'architecture du poste.
 
@@ -111,16 +281,13 @@ PostGIS est activé dans la base, mais Django utilise pour l'instant son moteur 
 
 ## Commandes utiles
 
+Les commandes de contrôle sont regroupées dans la section
+[Lancer les vérifications automatiques](#lancer-les-vérifications-automatiques).
+
 ```bash
 # Voir l'état des services et leurs logs
 docker compose ps -a
 docker compose logs -f web db
-
-# Vérifier le projet avant une pull request
-docker compose exec web python manage.py check
-docker compose exec web python manage.py test
-docker compose exec web ruff check .
-docker compose exec web ruff format --check .
 
 # Préparer et appliquer une évolution des modèles
 docker compose exec web python manage.py makemigrations
@@ -133,7 +300,34 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 docker compose down
 ```
 
-Si le port 8000 est déjà utilisé, modifier `HTTP_PORT` dans `.env`, puis relancer `docker compose up -d`. Si le site ne répond pas, regarder `docker compose logs dependances web db`.
+## Dépannage
+
+| Problème | Vérification ou solution |
+|---|---|
+| Docker ne répond pas, erreur de connexion au moteur | Démarrer Docker Desktop, vérifier le mode conteneurs Linux, puis relancer `docker version`. |
+| Erreur sur `!override` | Vérifier `docker compose version` et utiliser Compose 2.24.4 minimum. La commande attendue est `docker compose`, avec un espace. |
+| Port 8000 déjà utilisé | Dans `.env`, remplacer `HTTP_PORT=8000` par `HTTP_PORT=8001`, relancer `docker compose up -d`, puis ouvrir http://localhost:8001/admin/. |
+| Fichier secret absent | Refaire l'étape de préparation des secrets avant de démarrer les services. |
+| `web` n'est pas encore démarré ou le site ne répond pas | Exécuter `docker compose ps -a` puis `docker compose logs --tail 100 dependances web db proxy`. Attendre l'installation des dépendances ; vérifier aussi la connexion Internet. |
+| `dependances` est à l'état `Exited (0)` | C'est normal : ce service s'arrête après une installation réussie. |
+| Le compte `admin` existe déjà | Passer l'étape `creer_admin`. Si son mot de passe est inconnu, suivre la réinitialisation du compte de démonstration ci-dessous. |
+| La connexion `admin` / `sae5` échoue | Vérifier que le fichier du mot de passe contient seulement `sae5`. Pour un compte déjà créé, suivre la réinitialisation ci-dessous : modifier le fichier secret seul ne change pas le compte en base. |
+| La rubrique du catalogue n'apparaît pas | Vérifier la branche avec `git branch --show-current`. Avant fusion de la PR nº 8, utiliser `feat/catalogue-stocks`. Relancer ensuite `docker compose up --build -d`. |
+| Erreur « relation catalogue_produit does not exist » | Appliquer les migrations avec `docker compose exec web python manage.py migrate --noinput`. |
+| Une erreur d'authentification PostgreSQL apparaît après un changement de secret | Le fichier doit contenir le mot de passe de la base existante. Le script d'initialisation conserve les valeurs présentes ; changer un fichier seul ne change pas le mot de passe en base. |
+
+### Réinitialiser le compte de démonstration existant
+
+Si le compte `admin` existe mais que la connexion échoue, remettre `sae5` dans
+`secrets/django_superuser_password.txt` avec la commande de l'étape 2, puis exécuter :
+
+```bash
+docker compose exec web python manage.py shell -c "from django.contrib.auth import get_user_model; from config.environnement import lire_secret; compte = get_user_model().objects.get(username='admin'); compte.set_password(lire_secret('DJANGO_SUPERUSER_PASSWORD')); compte.save(update_fields=['password'])"
+```
+
+Cette commande remplace le mot de passe du compte local `admin` par celui du fichier
+secret. Elle permet de retrouver les identifiants `admin` / `sae5` de la démonstration,
+alors que la commande interactive `changepassword` refuse ce mot de passe court.
 
 ## Vérifications automatiques sur GitHub
 
