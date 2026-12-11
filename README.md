@@ -92,6 +92,25 @@ Les chemins relatifs indiqués dans `.env` partent de la racine du dépôt. Pour
 
 Avec Docker Compose local, les fichiers restent en clair sur le poste : ce mécanisme ne les chiffre pas. Ils sont exclus de Git et de l'image Docker. Relancer l'outil d'initialisation ne change pas les secrets existants. Une modification du fichier de mot de passe PostgreSQL ne change pas celui d'une base déjà initialisée.
 
+## Catalogue des produits
+
+Dans l'administration Django, la rubrique **Catalogue et stocks** permet de gérer les
+**Unités** et les **Produits**. Créer d'abord les unités utiles au Jardin (par exemple
+`kg`, `pièce`, `botte`), puis les produits avec leur type, leur unité, leur prix et leur marge.
+
+Le prix est enregistré en euros et la marge en pourcentage, avec deux décimales.
+L'image est renseignée par une URL facultative. Les produits peuvent être marqués bio
+ou inactifs ; la liste propose une recherche par nom et des filtres.
+
+Les prix et les marges négatifs sont refusés par les formulaires et par PostgreSQL.
+Une unité utilisée par un produit ne peut pas être supprimée. Les quantités de stock
+seront gérées dans une prochaine étape, après accord sur les règles du MCD.
+
+Après avoir récupéré cette version, lancer `docker compose up --build -d` : le démarrage
+applique automatiquement la migration du catalogue. Pour une vérification manuelle,
+ouvrir `/admin/`, créer une unité puis un produit, modifier son prix et vérifier qu'une
+valeur négative est refusée.
+
 ## Services et données
 
 | Service | Rôle |
