@@ -7,7 +7,7 @@ from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Produit, TypeProduit, Unite
+from .models import EntreeStock, Produit, TypeProduit, Unite
 
 
 class CatalogueTests(TestCase):
@@ -142,3 +142,96 @@ class AdministrationCatalogueTests(TestCase):
         reponse = self.client.get(adresse)
 
         self.assertRedirects(reponse, reverse("admin:login") + "?next=" + adresse)
+
+
+class EntreeStockTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        unite = Unite.objects.create(libelle="kg")
+        cls.produit = Produit.objects.create(nom="Carottes", unite=unite, prix=Decimal("2.35"))
+        cls.admin = get_user_model().objects.create_superuser(
+            username="admin_stock", password="mot-de-passe-de-test"
+        )
+
+    def test_creation_depuis_l_administration(self):
+        self.client.force_login(self.admin)
+        reponse = self.client.post(
+            reverse("admin:catalogue_entreestock_add"),
+            {
+                "produit": self.produit.pk,
+                "date": "2026-12-11",
+                "quantite": "2.375",
+                "origine": EntreeStock.Origine.RECOLTE,
+                "_save": "Enregistrer",
+            },
+        )
+
+        self.assertRedirects(reponse, reverse("admin:catalogue_entreestock_changelist"))
+        entree = EntreeStock.objects.get()
+        self.assertEqual(entree.quantite, Decimal("2.375"))
+        self.assertEqual(entree.produit, self.produit)
+
+    def test_quantite_nulle_ou_negative_refusee_par_le_formulaire(self):
+        self.client.force_login(self.admin)
+        for quantite in ["0", "-1"]:
+            with self.subTest(quantite=quantite):
+                reponse = self.client.post(
+                    reverse("admin:catalogue_entreestock_add"),
+                    {
+                        "produit": self.produit.pk,
+                        "date": "2026-12-11",
+                        "quantite": quantite,
+                        "origine": EntreeStock.Origine.ACHAT,
+                    },
+                )
+                self.assertEqual(reponse.status_code, 200)
+                self.assertIn("quantite", reponse.context["adminform"].form.errors)
+        self.assertFalse(EntreeStock.objects.exists())
+
+    def test_la_base_refuse_une_quantite_invalide_ou_une_origine_inconnue(self):
+        for quantite, origine in [(Decimal("0"), "achat"), (Decimal("1"), "autre")]:
+            with self.subTest(quantite=quantite, origine=origine):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    EntreeStock.objects.create(
+                        produit=self.produit, quantite=quantite, origine=origine
+                    )
+
+    def test_un_produit_avec_des_entrees_ne_peut_pas_etre_supprime(self):
+        EntreeStock.objects.create(
+            produit=self.produit, quantite=Decimal("1"), origine=EntreeStock.Origine.ACHAT
+        )
+        with self.assertRaises(ProtectedError):
+            self.produit.delete()
+
+    def test_liste_et_recherche_des_entrees(self):
+        self.client.force_login(self.admin)
+        entree = EntreeStock.objects.create(
+            produit=self.produit, quantite=Decimal("1.250"), origine=EntreeStock.Origine.ACHAT
+        )
+        reponse = self.client.get(
+            reverse("admin:catalogue_entreestock_changelist"), {"q": "Carottes"}
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(list(reponse.context["cl"].result_list), [entree])
+
+    def test_on_ne_change_pas_l_unite_d_un_produit_avec_des_entrees(self):
+        self.client.force_login(self.admin)
+        autre_unite = Unite.objects.create(libelle="pièce")
+        EntreeStock.objects.create(
+            produit=self.produit, quantite=Decimal("2.375"), origine=EntreeStock.Origine.RECOLTE
+        )
+        reponse = self.client.post(
+            reverse("admin:catalogue_produit_change", args=[self.produit.pk]),
+            {
+                "nom": self.produit.nom,
+                "type": self.produit.type,
+                "unite": autre_unite.pk,
+                "prix": "2.35",
+                "marge": "0",
+                "actif": "on",
+            },
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIn("unite", reponse.context["adminform"].form.errors)
+        self.produit.refresh_from_db()
+        self.assertNotEqual(self.produit.unite, autre_unite)

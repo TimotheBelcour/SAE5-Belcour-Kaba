@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 
 class Unite(models.Model):
@@ -78,3 +79,43 @@ class Produit(models.Model):
 
     def __str__(self):
         return self.nom
+
+
+class EntreeStock(models.Model):
+    class Origine(models.TextChoices):
+        RECOLTE = "recolte", "Récolte"
+        ACHAT = "achat", "Achat"
+
+    produit = models.ForeignKey(
+        Produit,
+        on_delete=models.PROTECT,
+        related_name="entrees_stock",
+        verbose_name="produit",
+    )
+    date = models.DateField("date", default=timezone.localdate)
+    quantite = models.DecimalField(
+        "quantité",
+        max_digits=10,
+        decimal_places=3,
+        validators=[MinValueValidator(Decimal("0.001"))],
+        help_text="Quantité exprimée dans l'unité du produit.",
+    )
+    origine = models.CharField("origine", max_length=10, choices=Origine.choices)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        verbose_name = "entrée de stock"
+        verbose_name_plural = "entrées de stock"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantite__gt=0),
+                name="catalogue_entree_quantite_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(origine__in=["recolte", "achat"]),
+                name="catalogue_entree_origine_valide",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.produit} : {self.quantite} {self.produit.unite}"
