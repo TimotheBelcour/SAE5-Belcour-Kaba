@@ -23,10 +23,7 @@ services:
       - interne
 
   web:
-    build:
-      context: .
-      dockerfile: docker/django/Dockerfile
-      target: production
+    image: ${DJANGO_IMAGE:-ghcr.io/timothebelcour/sae5-belcour-kaba:latest}
     environment:
       DJANGO_SECRET_KEY_FILE: /run/secrets/django_secret_key
       DJANGO_DEBUG: "False"
@@ -36,9 +33,13 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
+      DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME:-admin}
+      DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-admin@example.com}
+      DJANGO_SUPERUSER_PASSWORD_FILE: /run/secrets/django_superuser_password
     secrets:
       - django_secret_key
       - postgres_password
+      - django_superuser_password
     depends_on:
       db:
         condition: service_healthy
@@ -52,8 +53,8 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?Remplir SITE_ADDRESS dans .env}
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HTTP_PORT:-8000}:80"
+      - "${HTTPS_PORT:-8443}:443"
     configs:
       - source: caddy
         target: /etc/caddy/Caddyfile
@@ -76,6 +77,8 @@ secrets:
     file: ${DJANGO_SECRET_KEY_FILE:-./secrets/django_secret_key.txt}
   postgres_password:
     file: ${POSTGRES_PASSWORD_FILE:-./secrets/postgres_password.txt}
+  django_superuser_password:
+    file: ${DJANGO_SUPERUSER_PASSWORD_FILE:-./secrets/django_superuser_password.txt}
 
 volumes:
   postgres_data:

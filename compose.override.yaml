@@ -16,15 +16,16 @@ services:
       - public
 
   web:
+    image: belcour-kaba-developpement:local
     build:
+      context: .
+      dockerfile: docker/django/Dockerfile
       target: development
     environment:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
       DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME:-admin}
       DJANGO_SUPERUSER_PASSWORD_FILE: /run/secrets/django_superuser_password
       DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-admin@example.com}
-    secrets:
-      - django_superuser_password
     command:
       - sh
       - -c
@@ -45,10 +46,6 @@ services:
     # En local, seul Caddy est accessible depuis le PC.
     ports: !override
       - "127.0.0.1:${HTTP_PORT:-8000}:80"
-
-secrets:
-  django_superuser_password:
-    file: ${DJANGO_SUPERUSER_PASSWORD_FILE:-./secrets/django_superuser_password.txt}
 
 volumes:
   python_dependances:
