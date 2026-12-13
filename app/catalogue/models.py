@@ -119,3 +119,77 @@ class EntreeStock(models.Model):
 
     def __str__(self):
         return f"{self.produit} : {self.quantite} {self.produit.unite}"
+
+
+class Production(models.Model):
+    date_livraison = models.DateField("date de livraison", unique=True)
+    mot_du_panier = models.TextField("mot du panier", blank=True)
+
+    class Meta:
+        ordering = ["-date_livraison"]
+        verbose_name = "production"
+        verbose_name_plural = "productions"
+
+    def __str__(self):
+        return f"Livraison du {self.date_livraison:%d/%m/%Y}"
+
+
+class Composition(models.Model):
+    production = models.ForeignKey(
+        Production, on_delete=models.CASCADE, related_name="compositions"
+    )
+    panier = models.ForeignKey(
+        Produit,
+        on_delete=models.PROTECT,
+        related_name="compositions_panier",
+        limit_choices_to={"type": TypeProduit.LOT},
+        verbose_name="panier",
+    )
+
+    class Meta:
+        ordering = ["-production__date_livraison", "panier__nom"]
+        verbose_name = "composition de panier"
+        verbose_name_plural = "compositions de paniers"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["production", "panier"], name="catalogue_composition_unique"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.panier} - {self.production}"
+
+
+class LigneComposition(models.Model):
+    composition = models.ForeignKey(Composition, on_delete=models.CASCADE, related_name="lignes")
+    produit = models.ForeignKey(
+        Produit,
+        on_delete=models.PROTECT,
+        related_name="lignes_composition",
+        limit_choices_to={"type": TypeProduit.VEGETAL},
+        verbose_name="fruit ou légume",
+    )
+    quantite = models.DecimalField(
+        "quantité par panier",
+        max_digits=10,
+        decimal_places=3,
+        validators=[MinValueValidator(Decimal("0.001"))],
+        help_text="Quantité exprimée dans l'unité du produit.",
+    )
+    mis_en_avant = models.BooleanField("mis en avant", default=False)
+
+    class Meta:
+        ordering = ["produit__nom"]
+        verbose_name = "produit du panier"
+        verbose_name_plural = "produits du panier"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["composition", "produit"], name="catalogue_ligne_composition_unique"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantite__gt=0), name="catalogue_ligne_quantite_positive"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.produit} : {self.quantite} {self.produit.unite}"

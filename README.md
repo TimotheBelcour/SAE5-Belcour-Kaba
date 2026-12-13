@@ -19,8 +19,9 @@ Le parcours de test est le suivant : [récupérer le dépôt](#récupérer-le-d�
 En cas de blocage, consulter le [dépannage](#dépannage).
 
 À cette étape, on peut tester la page d'accueil, la connexion à l'administration et
-la gestion des unités et des produits, ainsi que l'enregistrement des entrées de stock.
-Les sorties et le calcul du stock disponible, la composition des paniers, la
+la gestion des unités et des produits, l'enregistrement des entrées de stock et la
+saisie manuelle des compositions de paniers.
+Les sorties et le calcul du stock disponible, la composition automatique, la
 reconnaissance par IA et la visite virtuelle restent à développer.
 
 ## Récupérer le dépôt
@@ -202,6 +203,25 @@ avec le binôme avant d'être implémentés.
 Le [parcours de test](#scénarios-de-test-pour-lévaluation) ci-dessous donne les données
 à saisir et les résultats attendus pour chaque manipulation.
 
+## Composition manuelle des paniers
+
+Dans l'administration, créer d'abord une **production** avec une date de livraison
+et, si souhaité, un mot du panier. Une seule production est autorisée par date.
+Dans **Compositions de paniers**, choisir cette production et un produit de type
+« Panier ou lot », puis ajouter les fruits et légumes du panier avec leur quantité
+pour un panier. La quantité est exprimée dans l'unité de chaque produit.
+
+Une composition peut être enregistrée sans produit pendant sa préparation. Elle
+reste modifiable et supprimable. Pour une même date, chaque panier ne peut avoir
+qu'une composition, et un fruit ou légume ne peut y apparaître qu'une fois.
+Les quantités nulles ou négatives sont refusées. Un produit utilisé dans une
+composition ne peut pas être supprimé ; son type et, pour un ingrédient, son unité
+ne peuvent pas être modifiés dans l'administration.
+
+Cette première étape ne vérifie pas les stocks, ne déduit aucune quantité et ne
+calcule pas le prix du panier. La validation et la composition automatique restent
+à définir avec le binôme.
+
 ## Scénarios de test pour l'évaluation
 
 ### Préparer les données d'essai
@@ -241,6 +261,8 @@ choisie. Selon le navigateur, les décimales peuvent s'afficher avec une virgule
 | Entrées de stock | Sur une base de test sans entrée pour « Carottes de test », ajouter une entrée de `2.375` kg, origine « Récolte », puis une entrée de `1.250` kg, origine « Achat » | Les deux entrées apparaissent dans la liste. La colonne « Total des entrées » du produit affiche `3.625` ; l'unité figure dans une autre colonne. |
 | Quantité invalide | Essayer d'ajouter une entrée de stock avec une quantité de `0` ou de `-1` | Une erreur est affichée et l'entrée n'est pas enregistrée. |
 | Produit avec des entrées | Essayer de supprimer « Carottes de test » ou de remplacer son unité par `pièce` | L'administration bloque ces actions tant que le produit possède des entrées. |
+| Composition manuelle | Créer une production à une date libre. Dans « Compositions de paniers », choisir cette production et « Panier de test », puis ajouter `1.250` kg de « Carottes de test » et enregistrer. | La composition et sa ligne apparaissent dans l'administration. |
+| Composition invalide | Dans cette composition, essayer une quantité nulle ou ajouter une deuxième ligne pour « Carottes de test ». | L'administration refuse l'enregistrement. |
 
 Le total des entrées ne correspond pas au stock disponible : les sorties ne sont
 pas encore prises en compte.

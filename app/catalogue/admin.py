@@ -5,7 +5,7 @@ from django.contrib import admin
 from django.db.models import DecimalField, Sum, Value
 from django.db.models.functions import Coalesce
 
-from .models import EntreeStock, Produit, Unite
+from .models import Composition, EntreeStock, LigneComposition, Production, Produit, Unite
 
 
 class ProduitAdminForm(forms.ModelForm):
@@ -16,11 +16,24 @@ class ProduitAdminForm(forms.ModelForm):
     def clean_unite(self):
         unite = self.cleaned_data["unite"]
         if self.instance.pk and self.instance.unite_id != unite.pk:
-            if self.instance.entrees_stock.exists():
+            if self.instance.entrees_stock.exists() or self.instance.lignes_composition.exists():
                 raise forms.ValidationError(
-                    "L'unité ne peut pas être modifiée : ce produit a des entrées de stock."
+                    "L'unité ne peut pas être modifiée : ce produit a des entrées de stock "
+                    "ou figure dans une composition."
                 )
         return unite
+
+    def clean_type(self):
+        type_produit = self.cleaned_data["type"]
+        if self.instance.pk and self.instance.type != type_produit:
+            if (
+                self.instance.compositions_panier.exists()
+                or self.instance.lignes_composition.exists()
+            ):
+                raise forms.ValidationError(
+                    "Le type ne peut pas être modifié : ce produit figure dans une composition."
+                )
+        return type_produit
 
 
 @admin.register(Unite)
@@ -64,3 +77,23 @@ class EntreeStockAdmin(admin.ModelAdmin):
     @admin.display(description="Unité")
     def unite(self, entree):
         return entree.produit.unite
+
+
+@admin.register(Production)
+class ProductionAdmin(admin.ModelAdmin):
+    list_display = ["date_livraison", "mot_du_panier"]
+    ordering = ["-date_livraison"]
+
+
+class LigneCompositionInline(admin.TabularInline):
+    model = LigneComposition
+    extra = 1
+    autocomplete_fields = ["produit"]
+
+
+@admin.register(Composition)
+class CompositionAdmin(admin.ModelAdmin):
+    list_display = ["production", "panier"]
+    list_select_related = ["production", "panier"]
+    search_fields = ["panier__nom"]
+    inlines = [LigneCompositionInline]
