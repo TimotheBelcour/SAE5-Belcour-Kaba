@@ -13,7 +13,8 @@ Projet de SAÉ 5 du BUT Informatique (3e année), IUT de Saint-Dié-des-Vosges -
 ## Tester l'application
 
 Le parcours de test est le suivant : [récupérer le dépôt](#récupérer-le-dépôt),
-[démarrer avec Docker](#lancer-lapplication-avec-docker), puis suivre les
+[démarrer en développement](#lancer-lapplication-avec-docker) ou
+[démarrer en production avec l'image publiée](#tester-limage-de-production-sans-construction), puis suivre les
 [scénarios de test](#scénarios-de-test-pour-lévaluation).
 En cas de blocage, consulter le [dépannage](#dépannage).
 
@@ -153,7 +154,7 @@ Toutes les commandes suivantes se lancent à la racine du dépôt.
 |---|---|---|
 | `secrets/django_secret_key.txt` | `/run/secrets/django_secret_key` | Django |
 | `secrets/postgres_password.txt` | `/run/secrets/postgres_password` | PostgreSQL et Django |
-| `secrets/django_superuser_password.txt` | `/run/secrets/django_superuser_password` | Django en développement |
+| `secrets/django_superuser_password.txt` | `/run/secrets/django_superuser_password` | Django, pour créer le compte de démonstration |
 
 Compose monte ces fichiers en lecture seule. La configuration des conteneurs contient leurs chemins via les variables `*_FILE`, et non leurs valeurs. Django lit les fichiers au démarrage ; PostgreSQL utilise le mécanisme `POSTGRES_PASSWORD_FILE` de son image.
 
@@ -247,13 +248,20 @@ docker compose down
 docker compose up --build -d
 ```
 
+Ces deux commandes sont pour le mode développement. En mode production, utiliser :
+
+```bash
+docker compose -f compose.yaml down
+docker compose -f compose.yaml up -d --no-build
+```
+
 Attendre le démarrage de Django et rouvrir l'administration. Le compte, les unités
 et les produits doivent être toujours présents. Il n'est pas nécessaire de recréer
 le compte administrateur : `down` conserve les volumes PostgreSQL.
 
 ### Lancer les vérifications automatiques
 
-Avec les services démarrés, exécuter depuis la racine du dépôt :
+Avec les services de développement démarrés, exécuter depuis la racine du dépôt :
 
 ```bash
 docker compose exec web python manage.py check
@@ -267,6 +275,10 @@ docker compose exec web ruff format --no-cache --check .
 Résultats attendus : aucun problème dans `check`, aucune migration à appliquer ou à
 créer, `OK` pour les tests, puis aucune erreur Ruff ni fichier à reformater.
 Les tests utilisent une base PostgreSQL de test séparée, créée puis supprimée par Django.
+
+En mode production, ajouter `-f compose.yaml` après `docker compose` dans les
+commandes Django. Ruff fait partie des dépendances de développement et n'est pas
+installé dans l'image de production.
 
 Pour lancer uniquement les tests du catalogue :
 
@@ -314,6 +326,9 @@ docker compose down
 
 ## Dépannage
 
+Les commandes du tableau ci-dessous utilisent le mode développement. Pour le mode
+production, ajouter `-f compose.yaml` après `docker compose` et utiliser `up -d --no-build`.
+
 | Problème | Vérification ou solution |
 |---|---|
 | Docker ne répond pas, erreur de connexion au moteur | Démarrer Docker Desktop, vérifier le mode conteneurs Linux, puis relancer `docker version`. |
@@ -353,30 +368,97 @@ La CI utilise les mêmes services Docker et le même outil d'initialisation qu'e
 - la configuration Django, les migrations appliquées et les migrations oubliées ;
 - les tests Django sur PostgreSQL ;
 - les erreurs Python et la mise en forme avec Ruff ;
-- la construction de l'image Gunicorn et le chargement de sa configuration.
+- la construction de l'image Gunicorn et le chargement de sa configuration ;
+- le démarrage sans construction de l'image de production, les migrations, les fichiers statiques et le compte de démonstration.
+
+Après un push sur `main`, si ces vérifications réussissent, le job **Publier l'image
+de production** construit et publie l'image sur GitHub Container Registry. La
+version `latest` correspond à la dernière publication réussie ; une autre étiquette
+`sha-<commit>` permet de retrouver une version précise.
 
 Si une étape échoue, la CI affiche les logs des services pour aider à comprendre le problème. Les conteneurs et les volumes de test sont ensuite supprimés sur le runner GitHub. Les données de développement restent sur le poste.
 
 Avant de fusionner une PR, attendre que **Django, Ruff et Docker** soit vert. Si le contrôle échoue, ouvrir son détail dans GitHub, corriger sur la même branche et pousser le nouveau commit. Une nouvelle vérification est alors lancée automatiquement.
 
-## Configuration commune et déploiement
+## Tester l'image de production sans construction
 
-`compose.yaml` contient l'image Django avec Gunicorn, PostgreSQL/PostGIS, Caddy et les volumes persistants. `compose.override.yaml` ajoute seulement le développement : code local, dépendances, serveur Django et accès HTTP sur le port 8000.
+Ce mode utilise `compose.yaml` seul : Django fonctionne avec Gunicorn et
+`DJANGO_DEBUG=False`. Son code est inclus dans l'image publiée ; aucun dossier de
+code source n'est monté dans le conteneur Django. Le dépôt fournit les fichiers
+Compose, la configuration de Caddy et le script d'initialisation.
 
-Pour construire et vérifier la configuration commune seule :
+1. Récupérer `main`, puis préparer `.env` et les secrets avec les étapes 1 et 2 de
+   [Lancer l'application avec Docker](#lancer-lapplication-avec-docker).
+   Elles créent le compte de démonstration `admin` / `sae5` à l'étape 4 ci-dessous.
+   L'initialisation utilise une image Python existante : elle ne construit pas
+   l'image de l'application.
 
-```bash
-docker compose -f compose.yaml config --quiet
-docker compose -f compose.yaml build web
-```
+2. Dans `.env`, choisir des ports libres pour le poste qui teste :
 
-Un déploiement reste à configurer avec son domaine dans `SITE_ADDRESS`, ses hôtes autorisés dans `DJANGO_ALLOWED_HOSTS` et ses propres secrets. Avec `compose.yaml` seul, le debug est désactivé, Caddy utilise les ports 80 et 443, et aucun code du poste n'est monté dans le conteneur. Les migrations et les fichiers statiques sont alors préparés explicitement avant de lancer les services :
+   ```dotenv
+   HTTP_PORT=8000
+   HTTPS_PORT=8443
+   SITE_ADDRESS=:80
+   DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+   DJANGO_IMAGE=ghcr.io/timothebelcour/sae5-belcour-kaba:latest
+   ```
 
-```bash
-docker compose -f compose.yaml run --rm web python manage.py migrate --noinput
-docker compose -f compose.yaml run --rm web python manage.py collectstatic --noinput
-docker compose -f compose.yaml up --build -d
-```
+   `HTTP_PORT` est utilisé dans les deux modes. `HTTPS_PORT` est exposé seulement
+   avec `compose.yaml` seul. Avec `SITE_ADDRESS=:80`, ce parcours de test utilise
+   HTTP sur `HTTP_PORT` ; le port HTTPS reste exposé mais n'est pas utilisé.
+   Le port PostgreSQL `5432` est interne au réseau Docker et n'est pas publié sur
+   le poste. Si plusieurs projets utilisent Docker, chacun doit choisir ses propres
+   ports hôte.
+
+3. Télécharger les images publiées et préparer la base et les fichiers statiques :
+
+   ```bash
+   docker compose -f compose.yaml pull
+   docker compose -f compose.yaml up -d --wait db
+   docker compose -f compose.yaml run --rm --no-deps web python manage.py migrate --noinput
+   docker compose -f compose.yaml run --rm --no-deps web python manage.py collectstatic --noinput
+   ```
+
+4. Sur une base neuve, créer une fois le compte `admin` :
+
+   ```bash
+   docker compose -f compose.yaml run --rm --no-deps web python manage.py creer_admin --noinput
+   ```
+
+   Si le compte existe déjà, conserver son mot de passe ou suivre la section
+   [Réinitialiser le compte de démonstration existant](#réinitialiser-le-compte-de-démonstration-existant)
+   en ajoutant `-f compose.yaml` après `docker compose` dans sa commande.
+
+5. Démarrer les services sans construire d'image :
+
+   ```bash
+   docker compose -f compose.yaml up -d --no-build
+   docker compose -f compose.yaml ps -a
+   ```
+
+   Ouvrir `http://localhost:8000/` et `http://localhost:8000/admin/`, en remplaçant
+   `8000` par `HTTP_PORT` si nécessaire. Les [scénarios de test](#scénarios-de-test-pour-lévaluation)
+   s'appliquent aux deux modes. Pour suivre les logs ou arrêter le mode production :
+
+   ```bash
+   docker compose -f compose.yaml logs -f web db proxy
+   docker compose -f compose.yaml down
+   ```
+
+   `Ctrl+C` quitte les logs. `down` conserve les données PostgreSQL dans le volume.
+   Pour actualiser l'image publiée, relancer `docker compose -f compose.yaml pull`,
+   les migrations, `collectstatic`, puis `docker compose -f compose.yaml up -d --no-build`.
+
+Le package GitHub doit être **public** pour que le professeur télécharge l'image
+sans compte. La première publication du registre peut être privée par défaut : le
+propriétaire doit vérifier sa visibilité dans les paramètres du package après le
+premier workflow réussi. Une erreur `denied` ou `unauthorized` lors de `pull` doit
+d'abord faire vérifier cette visibilité et l'adresse `DJANGO_IMAGE`.
+
+Ce parcours sert à tester localement l'image de production en HTTP. Pour un vrai
+déploiement, il faut définir un domaine, `SITE_ADDRESS`, `DJANGO_ALLOWED_HOSTS`,
+des secrets propres et l'accès HTTPS adapté ; un port HTTPS hôte non standard doit
+aussi être pris en compte dans l'adresse utilisée par les clients.
 
 ## Contribuer
 
