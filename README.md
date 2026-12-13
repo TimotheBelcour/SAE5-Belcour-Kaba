@@ -238,6 +238,12 @@ choisie. Selon le navigateur, les décimales peuvent s'afficher avec une virgule
 | Produit inactif | Décocher « Actif » sur « Panier de test », enregistrer et filtrer sur les produits inactifs | Le panier reste enregistré et apparaît avec le filtre « Actif : Non ». |
 | Unité déjà utilisée | Essayer de supprimer `kg` alors que « Carottes de test » l'utilise | La suppression est bloquée et le produit est conservé. |
 | Doublon d'unité | Essayer de créer une autre unité avec le libellé exact `kg` | Le doublon est refusé. |
+| Entrées de stock | Sur une base de test sans entrée pour « Carottes de test », ajouter une entrée de `2.375` kg, origine « Récolte », puis une entrée de `1.250` kg, origine « Achat » | Les deux entrées apparaissent dans la liste. La colonne « Total des entrées » du produit affiche `3.625` ; l'unité figure dans une autre colonne. |
+| Quantité invalide | Essayer d'ajouter une entrée de stock avec une quantité de `0` ou de `-1` | Une erreur est affichée et l'entrée n'est pas enregistrée. |
+| Produit avec des entrées | Essayer de supprimer « Carottes de test » ou de remplacer son unité par `pièce` | L'administration bloque ces actions tant que le produit possède des entrées. |
+
+Le total des entrées ne correspond pas au stock disponible : les sorties ne sont
+pas encore prises en compte.
 
 ### Vérifier la conservation des données
 
