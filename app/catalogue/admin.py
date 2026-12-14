@@ -89,6 +89,17 @@ class LigneCompositionInline(admin.TabularInline):
     model = LigneComposition
     extra = 1
     autocomplete_fields = ["produit"]
+    fields = ["produit", "quantite", "unite", "mis_en_avant"]
+    readonly_fields = ["unite"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("produit__unite")
+
+    @admin.display(description="Unité")
+    def unite(self, ligne):
+        if not ligne.produit_id:
+            return "-"
+        return ligne.produit.unite.libelle
 
 
 @admin.register(Composition)

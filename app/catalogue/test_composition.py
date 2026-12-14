@@ -51,6 +51,17 @@ class CompositionTests(TestCase):
         self.assertEqual(ligne.quantite, Decimal("1.250"))
         self.assertTrue(ligne.mis_en_avant)
 
+    def test_l_unite_du_produit_est_affichee_dans_la_composition_enregistree(self):
+        composition = Composition.objects.create(production=self.production, panier=self.panier)
+        LigneComposition.objects.create(composition=composition, produit=self.carotte, quantite=1)
+
+        reponse = self.client.get(
+            reverse("admin:catalogue_composition_change", args=[composition.pk])
+        )
+
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "<p>kg</p>", html=True)
+
     def test_l_administration_refuse_un_panier_comme_ingredient(self):
         reponse = self.client.post(
             reverse("admin:catalogue_composition_add"),
