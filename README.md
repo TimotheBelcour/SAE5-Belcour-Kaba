@@ -211,6 +211,9 @@ Dans **Compositions de paniers**, choisir cette production et un produit de type
 « Panier ou lot », puis ajouter les fruits et légumes du panier avec leur quantité
 pour un panier. La quantité est exprimée dans l'unité de chaque produit.
 Après l'enregistrement, l'unité apparaît à côté de la quantité dans la composition.
+Dans la liste des compositions, utiliser les liens de date pour retrouver celles
+d'une année, d'un mois ou d'un jour de livraison. La recherche permet aussi de
+retrouver un panier par son nom.
 
 Une composition peut être enregistrée sans produit pendant sa préparation. Elle
 reste modifiable et supprimable. Pour une même date, chaque panier ne peut avoir

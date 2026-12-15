@@ -62,6 +62,23 @@ class CompositionTests(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "<p>kg</p>", html=True)
 
+    def test_on_peut_retrouver_les_compositions_par_date_de_livraison(self):
+        Composition.objects.create(production=self.production, panier=self.panier)
+        autre_production = Production.objects.create(date_livraison=date(2026, 12, 15))
+        autre_panier = Produit.objects.create(
+            nom="Panier découverte", type=TypeProduit.LOT, unite=self.piece, prix=Decimal("8.00")
+        )
+        Composition.objects.create(production=autre_production, panier=autre_panier)
+
+        reponse = self.client.get(
+            reverse("admin:catalogue_composition_changelist"),
+            {"production__date_livraison__year": 2027},
+        )
+
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Panier familial")
+        self.assertNotContains(reponse, "Panier découverte")
+
     def test_l_administration_refuse_un_panier_comme_ingredient(self):
         reponse = self.client.post(
             reverse("admin:catalogue_composition_add"),
