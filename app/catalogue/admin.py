@@ -107,4 +107,5 @@ class CompositionAdmin(admin.ModelAdmin):
     list_display = ["production", "panier"]
     list_select_related = ["production", "panier"]
     search_fields = ["panier__nom"]
+    date_hierarchy = "production__date_livraison"
     inlines = [LigneCompositionInline]
