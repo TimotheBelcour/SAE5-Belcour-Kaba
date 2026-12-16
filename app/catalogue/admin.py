@@ -4,6 +4,7 @@ from django import forms
 from django.contrib import admin
 from django.db.models import DecimalField, Sum, Value
 from django.db.models.functions import Coalesce
+from django.utils import formats
 
 from .models import Composition, EntreeStock, LigneComposition, Production, Produit, Unite
 
@@ -109,3 +110,16 @@ class CompositionAdmin(admin.ModelAdmin):
     search_fields = ["panier__nom"]
     date_hierarchy = "production__date_livraison"
     inlines = [LigneCompositionInline]
+    readonly_fields = ["estimation"]
+
+    @admin.display(description="Valeur indicative des produits enregistrés")
+    def estimation(self, composition):
+        if not composition:
+            return "Enregistrer la composition et ses produits pour voir une estimation."
+
+        valeur = composition.valeur_indicative()
+        if valeur is None:
+            return "Aucun produit enregistré."
+
+        montant = formats.number_format(valeur, decimal_pos=2, use_l10n=True)
+        return f"{montant} € (prix actuels du catalogue)"

@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -158,6 +158,22 @@ class Composition(models.Model):
 
     def __str__(self):
         return f"{self.panier} - {self.production}"
+
+    def valeur_indicative(self):
+        if not self.pk:
+            return None
+
+        lignes = self.lignes.select_related("produit")
+        total = Decimal("0")
+        nombre_lignes = 0
+        for ligne in lignes:
+            total += ligne.quantite * ligne.produit.prix
+            nombre_lignes += 1
+
+        if nombre_lignes == 0:
+            return None
+        # On arrondit le total, pas chaque ligne, pour garder la précision.
+        return total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 class LigneComposition(models.Model):

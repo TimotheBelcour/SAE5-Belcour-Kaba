@@ -62,6 +62,51 @@ class CompositionTests(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "<p>kg</p>", html=True)
 
+    def test_valeur_indicative_utilise_les_quantites_et_prix_actuels(self):
+        composition = Composition.objects.create(production=self.production, panier=self.panier)
+        autre_produit = Produit.objects.create(nom="Pommes", unite=self.kg, prix=Decimal("1.51"))
+        LigneComposition.objects.create(
+            composition=composition, produit=self.carotte, quantite=Decimal("1.235")
+        )
+        LigneComposition.objects.create(
+            composition=composition, produit=autre_produit, quantite=Decimal("0.333")
+        )
+
+        with self.assertNumQueries(1):
+            self.assertEqual(composition.valeur_indicative(), Decimal("3.41"))
+
+        autre_produit.prix = Decimal("1.50")
+        autre_produit.save(update_fields=["prix"])
+        self.assertEqual(composition.valeur_indicative(), Decimal("3.40"))
+
+    def test_valeur_indicative_arrondit_apres_addition_des_lignes(self):
+        composition = Composition.objects.create(production=self.production, panier=self.panier)
+        self.carotte.prix = Decimal("0.01")
+        self.carotte.save(update_fields=["prix"])
+        autre_produit = Produit.objects.create(nom="Pommes", unite=self.kg, prix=Decimal("0.01"))
+        for produit in (self.carotte, autre_produit):
+            LigneComposition.objects.create(
+                composition=composition, produit=produit, quantite=Decimal("0.500")
+            )
+
+        self.assertEqual(composition.valeur_indicative(), Decimal("0.01"))
+
+    def test_valeur_indicative_absente_sans_ligne(self):
+        composition = Composition.objects.create(production=self.production, panier=self.panier)
+        self.assertIsNone(composition.valeur_indicative())
+        self.assertIsNone(Composition().valeur_indicative())
+
+    def test_l_administration_affiche_la_valeur_indicative(self):
+        composition = Composition.objects.create(production=self.production, panier=self.panier)
+        LigneComposition.objects.create(composition=composition, produit=self.carotte, quantite=1)
+
+        reponse = self.client.get(
+            reverse("admin:catalogue_composition_change", args=[composition.pk])
+        )
+
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "2,35 € (prix actuels du catalogue)")
+
     def test_on_peut_retrouver_les_compositions_par_date_de_livraison(self):
         Composition.objects.create(production=self.production, panier=self.panier)
         autre_production = Production.objects.create(date_livraison=date(2026, 12, 15))
