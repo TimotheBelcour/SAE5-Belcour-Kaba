@@ -7,7 +7,15 @@ from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Composition, LigneComposition, Production, Produit, TypeProduit, Unite
+from .models import (
+    Composition,
+    EntreeStock,
+    LigneComposition,
+    Production,
+    Produit,
+    TypeProduit,
+    Unite,
+)
 
 
 class CompositionTests(TestCase):
@@ -106,6 +114,65 @@ class CompositionTests(TestCase):
 
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "2,35 € (prix actuels du catalogue)")
+
+    def test_simulation_des_quantites_sans_modifier_le_stock(self):
+        composition = Composition.objects.create(production=self.production, panier=self.panier)
+        LigneComposition.objects.create(
+            composition=composition, produit=self.carotte, quantite=Decimal("1.250")
+        )
+        salade = Produit.objects.create(nom="Salade", unite=self.piece, prix=Decimal("1.00"))
+        LigneComposition.objects.create(
+            composition=composition, produit=salade, quantite=Decimal("0.500")
+        )
+        entree = EntreeStock.objects.create(
+            produit=self.carotte, quantite=Decimal("12.000"), origine=EntreeStock.Origine.RECOLTE
+        )
+        url = reverse("admin:catalogue_composition_simuler", args=[composition.pk])
+        page_composition = self.client.get(
+            reverse("admin:catalogue_composition_change", args=[composition.pk])
+        )
+        self.assertContains(page_composition, url)
+
+        reponse = self.client.get(url, {"nombre_paniers": 4})
+
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Carottes")
+        self.assertContains(reponse, "5,000")
+        self.assertContains(reponse, "kg")
+        self.assertContains(reponse, "Salade")
+        self.assertContains(reponse, "2,000")
+        self.assertContains(reponse, "pièce")
+        entree.refresh_from_db()
+        self.assertEqual(entree.quantite, Decimal("12.000"))
+        self.assertEqual(EntreeStock.objects.count(), 1)
+
+    def test_la_simulation_refuse_un_nombre_de_paniers_invalide(self):
+        composition = Composition.objects.create(production=self.production, panier=self.panier)
+        url = reverse("admin:catalogue_composition_simuler", args=[composition.pk])
+        for nombre in ("0", "-1", "1.5", "1000001"):
+            with self.subTest(nombre=nombre):
+                reponse = self.client.get(url, {"nombre_paniers": nombre})
+                self.assertEqual(reponse.status_code, 200)
+                self.assertIn("nombre_paniers", reponse.context["formulaire"].errors)
+                self.assertIsNone(reponse.context["resultats"])
+
+    def test_la_simulation_indique_une_composition_vide(self):
+        composition = Composition.objects.create(production=self.production, panier=self.panier)
+        url = reverse("admin:catalogue_composition_simuler", args=[composition.pk])
+
+        reponse = self.client.get(url, {"nombre_paniers": 2})
+
+        self.assertContains(reponse, "Cette composition ne contient aucun produit enregistré.")
+
+    def test_la_simulation_exige_les_droits_sur_les_compositions(self):
+        composition = Composition.objects.create(production=self.production, panier=self.panier)
+        url = reverse("admin:catalogue_composition_simuler", args=[composition.pk])
+        employe = get_user_model().objects.create_user(username="employe", is_staff=True)
+        self.client.force_login(employe)
+
+        reponse = self.client.get(url, {"nombre_paniers": 2})
+
+        self.assertEqual(reponse.status_code, 403)
 
     def test_on_peut_retrouver_les_compositions_par_date_de_livraison(self):
         Composition.objects.create(production=self.production, panier=self.panier)
