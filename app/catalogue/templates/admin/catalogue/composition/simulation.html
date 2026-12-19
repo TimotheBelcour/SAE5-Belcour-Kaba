@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Accueil</a> &rsaquo;
+    <a href="{% url 'admin:catalogue_composition_changelist' %}">Compositions de paniers</a> &rsaquo;
+    <a href="{% url 'admin:catalogue_composition_change' composition.pk %}">{{ composition }}</a> &rsaquo;
+    Simulation
+  </div>
+{% endblock %}
+
+{% block content %}
+  <p>{{ composition }}</p>
+  <p>Cette simulation utilise la composition enregistrée. Elle ne vérifie pas le stock et ne le modifie pas.</p>
+
+  <form method="get">
+    {{ formulaire.as_p }}
+    <button type="submit">Calculer</button>
+  </form>
+
+  {% if resultats != None %}
+    {% if resultats %}
+      <h2>Quantités à préparer</h2>
+      <table>
+        <thead>
+          <tr><th>Produit</th><th>Pour un panier</th><th>À préparer</th><th>Unité</th></tr>
+        </thead>
+        <tbody>
+          {% for ligne in resultats %}
+            <tr>
+              <td>{{ ligne.produit }}</td>
+              <td>{{ ligne.quantite_par_panier|floatformat:3 }}</td>
+              <td>{{ ligne.quantite_totale|floatformat:3 }}</td>
+              <td>{{ ligne.unite }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>Cette composition ne contient aucun produit enregistré.</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

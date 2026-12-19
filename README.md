@@ -232,6 +232,18 @@ Cette première étape ne vérifie pas les stocks et ne déduit aucune quantité
 calcul du prix cible, la validation et la composition automatique restent à définir
 avec le binôme.
 
+### Simuler une préparation
+
+Ouvrir une composition enregistrée et cliquer sur **Simuler les quantités** en haut
+de la page. Saisir le nombre de paniers à préparer, puis cliquer sur **Calculer**.
+Le résultat multiplie la quantité de chaque produit dans un panier par ce nombre.
+Par exemple, pour `1.250` kg de carottes par panier et `4` paniers, il affiche
+`5.000` kg de carottes à préparer.
+
+Le nombre saisi sert uniquement à la simulation : il n'est pas enregistré et ne
+provient pas encore des abonnements. Le résultat utilise la composition enregistrée,
+ne vérifie pas la disponibilité et ne modifie pas les stocks.
+
 ## Scénarios de test pour l'évaluation
 
 ### Préparer les données d'essai
@@ -273,6 +285,7 @@ choisie. Selon le navigateur, les décimales peuvent s'afficher avec une virgule
 | Produit avec des entrées | Essayer de supprimer « Carottes de test » ou de remplacer son unité par `pièce` | L'administration bloque ces actions tant que le produit possède des entrées. |
 | Composition manuelle | Créer une production à une date libre. Dans « Compositions de paniers », choisir cette production et « Panier de test », puis ajouter `1.250` kg de « Carottes de test » et enregistrer. | La composition et sa ligne apparaissent dans l'administration. |
 | Valeur indicative | Pour cette composition, régler le prix des carottes à `3.10` €/kg, puis rouvrir la composition. | La valeur indicative est de `3,88 €` pour `1.250` kg, arrondie au centime. |
+| Simulation des quantités | Dans cette composition, cliquer sur « Simuler les quantités » et saisir `4` paniers. | Les carottes apparaissent avec une quantité à préparer de `5.000` kg. Le stock reste inchangé. |
 | Composition invalide | Dans cette composition, essayer une quantité nulle ou ajouter une deuxième ligne pour « Carottes de test ». | L'administration refuse l'enregistrement. |
 
 Le total des entrées ne correspond pas au stock disponible : les sorties ne sont

@@ -2,8 +2,13 @@ from decimal import Decimal
 
 from django import forms
 from django.contrib import admin
+from django.contrib.admin.utils import unquote
+from django.core.exceptions import PermissionDenied
 from django.db.models import DecimalField, Sum, Value
 from django.db.models.functions import Coalesce
+from django.http import Http404
+from django.template.response import TemplateResponse
+from django.urls import path
 from django.utils import formats
 
 from .models import Composition, EntreeStock, LigneComposition, Production, Produit, Unite
@@ -103,14 +108,64 @@ class LigneCompositionInline(admin.TabularInline):
         return ligne.produit.unite.libelle
 
 
+class SimulationPreparationForm(forms.Form):
+    nombre_paniers = forms.IntegerField(
+        label="Nombre de paniers",
+        min_value=1,
+        max_value=1_000_000,
+        help_text="Saisir un nombre entre 1 et 1 000 000.",
+    )
+
+
 @admin.register(Composition)
 class CompositionAdmin(admin.ModelAdmin):
+    change_form_template = "admin/catalogue/composition/change_form.html"
     list_display = ["production", "panier"]
     list_select_related = ["production", "panier"]
     search_fields = ["panier__nom"]
     date_hierarchy = "production__date_livraison"
     inlines = [LigneCompositionInline]
     readonly_fields = ["estimation"]
+
+    def get_urls(self):
+        urls = super().get_urls()
+        simulation = path(
+            "<path:object_id>/simuler/",
+            self.admin_site.admin_view(self.simuler),
+            name="catalogue_composition_simuler",
+        )
+        return [simulation, *urls]
+
+    def simuler(self, request, object_id):
+        composition = self.get_object(request, unquote(object_id))
+        if composition is None:
+            raise Http404("Composition introuvable.")
+        if not self.has_view_or_change_permission(request, composition):
+            raise PermissionDenied
+
+        formulaire = SimulationPreparationForm(request.GET or None)
+        resultats = None
+        if formulaire.is_valid():
+            nombre = formulaire.cleaned_data["nombre_paniers"]
+            lignes = composition.lignes.select_related("produit__unite")
+            resultats = [
+                {
+                    "produit": ligne.produit.nom,
+                    "unite": ligne.produit.unite.libelle,
+                    "quantite_par_panier": ligne.quantite,
+                    "quantite_totale": ligne.quantite * nombre,
+                }
+                for ligne in lignes
+            ]
+
+        contexte = {
+            **self.admin_site.each_context(request),
+            "title": "Simuler les quantités à préparer",
+            "composition": composition,
+            "formulaire": formulaire,
+            "resultats": resultats,
+        }
+        return TemplateResponse(request, "admin/catalogue/composition/simulation.html", contexte)
 
     @admin.display(description="Valeur indicative des produits enregistrés")
     def estimation(self, composition):
