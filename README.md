@@ -222,9 +222,15 @@ Les quantités nulles ou négatives sont refusées. Un produit utilisé dans une
 composition ne peut pas être supprimé ; son type et, pour un ingrédient, son unité
 ne peuvent pas être modifiés dans l'administration.
 
-Cette première étape ne vérifie pas les stocks, ne déduit aucune quantité et ne
-calcule pas le prix du panier. La validation et la composition automatique restent
-à définir avec le binôme.
+Après l'enregistrement, une valeur indicative s'affiche sur la composition : elle
+additionne, pour un panier, les quantités enregistrées multipliées par les prix
+actuels des produits du catalogue. Le total est arrondi au centime. Il change si
+les prix du catalogue changent et ne tient pas compte des modifications non encore
+enregistrées. C'est une indication, pas un prix cible validé.
+
+Cette première étape ne vérifie pas les stocks et ne déduit aucune quantité. Le
+calcul du prix cible, la validation et la composition automatique restent à définir
+avec le binôme.
 
 ## Scénarios de test pour l'évaluation
 
@@ -266,6 +272,7 @@ choisie. Selon le navigateur, les décimales peuvent s'afficher avec une virgule
 | Quantité invalide | Essayer d'ajouter une entrée de stock avec une quantité de `0` ou de `-1` | Une erreur est affichée et l'entrée n'est pas enregistrée. |
 | Produit avec des entrées | Essayer de supprimer « Carottes de test » ou de remplacer son unité par `pièce` | L'administration bloque ces actions tant que le produit possède des entrées. |
 | Composition manuelle | Créer une production à une date libre. Dans « Compositions de paniers », choisir cette production et « Panier de test », puis ajouter `1.250` kg de « Carottes de test » et enregistrer. | La composition et sa ligne apparaissent dans l'administration. |
+| Valeur indicative | Pour cette composition, régler le prix des carottes à `3.10` €/kg, puis rouvrir la composition. | La valeur indicative est de `3,88 €` pour `1.250` kg, arrondie au centime. |
 | Composition invalide | Dans cette composition, essayer une quantité nulle ou ajouter une deuxième ligne pour « Carottes de test ». | L'administration refuse l'enregistrement. |
 
 Le total des entrées ne correspond pas au stock disponible : les sorties ne sont
